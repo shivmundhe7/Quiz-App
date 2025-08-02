@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Quiz App</title>
+  <style>
+    body {
+      background: linear-gradient(90deg, #020024 0%, #090979 35%, #117c8f 100%);
+      font-family: system-ui,-apple-system,BlinkMacSystemFont,sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #222;
+    }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1.75rem 2rem;
+      width: 540px;
+      box-shadow: 0 24px 60px -10px rgba(0,0,0,0.25);
+    }
+    h2 { text-align:center; margin-top:0; }
+    .question { font-size:1.2rem; font-weight:600; margin-bottom:12px; }
+    .options { display:flex; flex-direction:column; gap:10px; margin-bottom:16px; }
+    .option {
+      padding:12px 14px;
+      border:2px solid #555;
+      border-radius:8px;
+      cursor:pointer;
+      background:#f7f9fc;
+      user-select:none;
+      transition: all .15s;
+    }
+    .option.selected { border-color:#2563eb; background:rgba(37,99,235,0.08); }
+    .option.correct { border-color:#16a34a; background:rgba(22,163,74,0.1); }
+    .option.wrong { border-color:#dc2626; background:rgba(220,38,38,0.08); }
+    .btn { padding:10px 18px; border:none; border-radius:8px; cursor:pointer; font-weight:600; }
+    .submit { background:#2018ae; color:#fff; }
+    .next { background:#10b981; color:#fff; margin-left:8px; }
+    .restart { background:#f59e0b; color:#fff; }
+    .feedback { margin-top:8px; font-weight:600; }
+    .scorecard { margin-top:16px; background:#f1f5fe; padding:16px; border-radius:8px; }
+    .review-item { border-bottom:1px solid #ddd; padding:8px 0; }
+    .small { font-size:.85rem; color:#555; }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+  <div class="card" id="app">
+    <h2>Basic Quiz App</h2>
+
+    <div id="quiz-view">
+      <div class="question" id="question-text">Loading...</div>
+      <div class="options" id="options-container"></div>
+      <div>
+        <button class="btn submit" id="submit-btn">Submit</button>
+        <button class="btn next hidden" id="next-btn">Next</button>
+      </div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+
+    <div id="scorecard-view" class="hidden">
+      <div class="scorecard">
+        <h3>Quiz Completed</h3>
+        <div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:12px;">
+          <div><strong>Total:</strong> <span id="total-q"></span></div>
+          <div><strong>Correct:</strong> <span id="correct-count"></span></div>
+          <div><strong>Wrong:</strong> <span id="wrong-count"></span></div>
+        </div>
+        <div id="review-list"></div>
+        <div style="margin-top:14px;">
+          <button class="btn restart" id="restart-btn">Restart Quiz</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const quiz = [
+      {
+        question: "What does the &lt;a&gt; tag in HTML do?",
+        options: [
+          "Inserts an image",
+          "Creates a hyperlink",
+          "Defines a table",
+          "Adds a list item"
+        ],
+        correctAnswer: "Creates a hyperlink"
+      },
+      {
+        question: "What property is used to change the text color in CSS?",
+        options: [
+          "background-color",
+          "text-style",
+          "color",
+          "font-color"
+        ],
+        correctAnswer: "color"
+      },
+      {
+        question: "Which of the following is used to declare a variable in JavaScript?",
+        options: [
+          "var",
+          "dis",
+          "let",
+          "Both A and C"
+        ],
+        correctAnswer: "Both A and C"
+      },
+      {
+        question: "What is the correct way to connect a CSS file to an HTML document?",
+        options: [
+          '&lt;script src="styles.css"&gt;&lt;/script&gt;',
+          '&lt;link rel="stylesheet" href="styles.css"&gt;',
+          '@import "styles.css";',
+          '&lt;style src="styles.css"&gt;'
+        ],
+        correctAnswer: '&lt;link rel="stylesheet" href="styles.css"&gt;'
+      }
+    ];
+    
+
+    let currentIndex = 0;
+    const answersLog = []; // { selected, correct }
+
+    const questionText = document.getElementById("question-text");
+    const optionsContainer = document.getElementById("options-container");
+    const submitBtn = document.getElementById("submit-btn");
+    const nextBtn = document.getElementById("next-btn");
+    const feedbackEl = document.getElementById("feedback");
+    const quizView = document.getElementById("quiz-view");
+    const scorecardView = document.getElementById("scorecard-view");
+    const totalQEl = document.getElementById("total-q");
+    const correctCountEl = document.getElementById("correct-count");
+    const wrongCountEl = document.getElementById("wrong-count");
+    const reviewList = document.getElementById("review-list");
+    const restartBtn = document.getElementById("restart-btn");
+
+    function renderQuestion() {
+      feedbackEl.textContent = "";
+      nextBtn.classList.add("hidden");
+      submitBtn.disabled = false;
+      optionsContainer.innerHTML = "";
+
+      if (currentIndex >= quiz.length) {
+        showScorecard();
+        return;
+      }
+
+      const current = quiz[currentIndex];
+      questionText.innerHTML = `${currentIndex + 1}. ${current.question}`;
+      current.options.forEach(opt => {
+        const div = document.createElement("div");
+        div.className = "option";
+        div.textContent = opt;
+        div.addEventListener("click", () => {
+          if (submitBtn.disabled) return;
+          document.querySelectorAll(".option").forEach(o => o.classList.remove("selected"));
+          div.classList.add("selected");
+        });
+        optionsContainer.appendChild(div);
+      });
+    }
+
+    function showScorecard() {
+      quizView.classList.add("hidden");
+      scorecardView.classList.remove("hidden");
+      const correct = answersLog.filter(a => a.selected === a.correct).length;
+      const wrong = answersLog.length - correct;
+      totalQEl.textContent = quiz.length;
+      correctCountEl.textContent = correct;
+      wrongCountEl.textContent = wrong;
+      reviewList.innerHTML = "";
+
+      answersLog.forEach((entry, i) => {
+        const q = quiz[i];
+        const item = document.createElement("div");
+        item.className = "review-item";
+        const isRight = entry.selected === entry.correct;
+        item.innerHTML = `
+          <div><strong>Q${i+1}:</strong> ${q.question}</div>
+          <div class="small">
+            Your answer: ${entry.selected || "<em>None</em>"} ${isRight ? "✅" : "❌"}<br/>
+            Correct answer: ${entry.correct}
+          </div>
+        `;
+        reviewList.appendChild(item);
+      });
+    }
+
+    submitBtn.addEventListener("click", () => {
+      if (currentIndex >= quiz.length) return;
+      const selected = document.querySelector(".option.selected");
+      if (!selected) {
+        alert("Select an option first.");
+        return;
+      }
+      submitBtn.disabled = true;
+      const answer = selected.textContent.trim();
+      const correct = quiz[currentIndex].correctAnswer;
+      answersLog.push({ selected: answer, correct });
+
+      // mark options
+      document.querySelectorAll(".option").forEach(o => {
+        const txt = o.textContent.trim();
+        if (txt === correct) o.classList.add("correct");
+        if (o === selected && txt !== correct) o.classList.add("wrong");
+      });
+
+      if (answer === correct) {
+        feedbackEl.textContent = "Correct!";
+      } else {
+        feedbackEl.textContent = `Wrong. Correct: ${correct}`;
+      }
+
+      if (currentIndex < quiz.length - 1) {
+        nextBtn.classList.remove("hidden");
+      } else {
+        setTimeout(() => {
+          showScorecard();
+        }, 500);
+      }
+    });
+
+    nextBtn.addEventListener("click", () => {
+      currentIndex++;
+      renderQuestion();
+    });
+
+    restartBtn.addEventListener("click", () => {
+      currentIndex = 0;
+      answersLog.length = 0;
+      scorecardView.classList.add("hidden");
+      quizView.classList.remove("hidden");
+      renderQuestion();
+    });
+
+    document.addEventListener("DOMContentLoaded", renderQuestion);
+  </script>
+</body>
+</html>
